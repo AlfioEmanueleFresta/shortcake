@@ -94,6 +94,7 @@ impl<CS: CipherSuite> Responder<CS> {
     /// # Returns
     ///
     /// A tuple of (responder_state, second_message) on success.
+    #[must_use]
     pub fn start(
         rng: &mut impl CryptoRng,
         msg1: MessageOne<CS>,
@@ -134,6 +135,7 @@ impl<CS: CipherSuite> Responder<CS> {
     /// # Returns
     ///
     /// A [`ProtocolOutput`] on success.
+    #[must_use]
     pub fn finish(self, msg3: MessageThree) -> Result<ProtocolOutput<CS>, Error> {
         self.finish_with_aad(msg3, &[], &[])
     }

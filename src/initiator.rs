@@ -133,6 +133,7 @@ impl<CS: CipherSuite> Initiator<CS> {
     /// # Returns
     ///
     /// A tuple of (initiator_state, first_message).
+    #[must_use]
     pub fn start(rng: &mut impl CryptoRng) -> (Self, MessageOne<CS>) {
         Self::start_with_aad(rng, &[])
     }
@@ -190,6 +191,7 @@ impl<CS: CipherSuite> Initiator<CS> {
     /// # Returns
     ///
     /// A tuple of (protocol_output, third_message) on success.
+    #[must_use]
     pub fn finish(self, msg2: MessageTwo<CS>) -> Result<(ProtocolOutput<CS>, MessageThree), Error> {
         self.finish_with_aad(msg2, &[])
     }
