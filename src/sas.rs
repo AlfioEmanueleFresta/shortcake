@@ -9,6 +9,7 @@
 //! SAS and session key derivation.
 
 use digest::{Digest, Output};
+use subtle::{Choice, ConstantTimeEq};
 
 use crate::Nonce;
 
@@ -81,7 +82,9 @@ pub const SAS_MAX_LEN: usize = core::mem::size_of::<Nonce>();
 /// Contains the full [`SAS_MAX_LEN`]-byte SAS value. Callers should
 /// truncate to their desired length when displaying or comparing
 /// out-of-band.
-#[derive(Clone, Copy, PartialEq, Eq)]
+///
+/// Equality (`==` and [`ConstantTimeEq`]) is constant time.
+#[derive(Clone, Copy)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Sas(pub(crate) [u8; SAS_MAX_LEN]);
 
@@ -100,6 +103,21 @@ impl AsRef<[u8]> for Sas {
         &self.0
     }
 }
+
+impl ConstantTimeEq for Sas {
+    fn ct_eq(&self, other: &Self) -> Choice {
+        self.0[..].ct_eq(&other.0[..])
+    }
+}
+
+/// Constant time, via [`ConstantTimeEq`].
+impl PartialEq for Sas {
+    fn eq(&self, other: &Self) -> bool {
+        self.ct_eq(other).into()
+    }
+}
+
+impl Eq for Sas {}
 
 impl core::fmt::Debug for Sas {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -191,6 +209,18 @@ const _: () = assert!(
 mod tests {
     #[cfg(feature = "xwing")]
     use super::*;
+
+    #[test]
+    fn test_sas_eq_matches_ct_eq() {
+        use subtle::ConstantTimeEq;
+
+        let a = super::Sas([7u8; super::SAS_MAX_LEN]);
+        let mut b = a;
+        assert!(a == b && bool::from(a.ct_eq(&b)));
+
+        b.0[super::SAS_MAX_LEN - 1] ^= 1;
+        assert!(a != b && !bool::from(a.ct_eq(&b)));
+    }
 
     #[cfg(feature = "xwing")]
     #[test]

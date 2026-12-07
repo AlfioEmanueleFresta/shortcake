@@ -196,8 +196,8 @@ pub use getrandom;
 pub use initiator::{Initiator, MessageOne, MessageThree};
 pub use rand_core;
 pub use responder::{MessageTwo, Responder};
-pub use verification::ProtocolOutput;
 pub use sas::{Sas, SAS_MAX_LEN};
+pub use verification::ProtocolOutput;
 
 #[cfg(feature = "xwing")]
 mod xwing;
