@@ -99,6 +99,70 @@
 //! let r_key = r_output.into_session_key();
 //! ```
 //!
+//! # Associated data
+//!
+//! Applications can bind associated data to messages 1 and 2: bytes that
+//! they send next to a protocol message, such as device or session metadata.
+//! Associated data is authenticated, not encrypted, and is not part of the
+//! protocol messages, so the application sends it itself.
+//!
+//! - `aad1` is sent with message 1. Pass it to [`Initiator::start_with_aad`]
+//!   and [`Responder::start_with_aad`]. It is bound into the commitment, the
+//!   SAS and the session key, so it is fixed before the Responder replies.
+//! - `aad2` is sent with message 2. Pass it to [`Responder::start_with_aad`]
+//!   and [`Initiator::finish_with_aad`]. It is bound into the SAS and the
+//!   session key, so it is fixed before the Initiator reveals its nonce.
+//!
+//! ```ignore
+//! // The application sends aad1 next to msg1, and aad2 next to msg2.
+//! let (initiator, msg1) = Initiator::<XWingSha3>::start_with_aad(&mut rng, aad1);
+//! let (responder, msg2) = Responder::<XWingSha3>::start_with_aad(&mut rng, msg1, aad1, aad2)?;
+//! let (i_output, msg3) = initiator.finish_with_aad(msg2, aad2)?;
+//! let r_output = responder.finish(msg3)?;
+//! ```
+//!
+//! If both sides pass the same bytes, the protocol runs as usual. If they
+//! differ, the Responder fails with [`Error::CommitmentMismatch`] (for
+//! `aad1`) or the two SAS codes and session keys differ (for `aad2`).
+//!
+//! Empty associated data is the same as none: [`Initiator::start`],
+//! [`Initiator::finish`] and [`Responder::start`] call the `_with_aad`
+//! functions with empty slices, and produce exactly the same messages, SAS
+//! and session key as earlier versions of this crate.
+//!
+//! The hashes, with `len(x)` the 8-byte big-endian length of `x`:
+//!
+//! ```text
+//! a1 = Hash("shortcake-aad1-v1" || len(aad1) || aad1)
+//! a2 = Hash("shortcake-aad2-v1" || len(aad2) || aad2)
+//! ```
+//!
+//! If `aad1` is not empty, `len(a1) || a1` is appended to the commitment
+//! input. If `aad1` or `aad2` is not empty, `len(a1) || a1 || len(a2) || a2`
+//! is appended to the SAS and session key inputs. Nothing else changes.
+//!
+//! Rules for callers:
+//!
+//! 1. Pass the same bytes on both sides. For data that is sent, use exactly
+//!    the bytes sent or received, and never re-encode them.
+//! 2. Associated data is not confidential. Anyone with a transcript can test
+//!    guesses for it offline, so never put secrets in it, and do not rely on
+//!    hashing to hide low-entropy values.
+//! 3. Treat associated data as unauthenticated until both parties have
+//!    confirmed that their SAS codes match, unless your protocol
+//!    authenticates it another way. Do nothing irreversible based on it
+//!    before then.
+//! 4. Empty associated data binds nothing. If your protocol needs associated
+//!    data, reject empty input instead of passing it, and do not decide
+//!    whether to use associated data based on what the peer sent.
+//! 5. If one input holds several fields, encode them unambiguously (for
+//!    example with length prefixes). If several applications share this
+//!    crate, start `aad1` with a fixed label for your application: `aad1`
+//!    is bound into the commitment, the SAS and the session key. The label
+//!    can be implicit: known to both sides and never sent.
+//! 6. A state that holds associated data cannot be serialized
+//!    (serialization returns an error), so keep it in memory.
+//!
 //! # Features
 //!
 //! - `xwing` — Ready-to-use ciphersuite using X-Wing (X25519 + ML-KEM-768)

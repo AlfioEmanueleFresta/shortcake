@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Added associated data for messages 1 and 2: `Initiator::start_with_aad`,
+  `Initiator::finish_with_aad` and `Responder::start_with_aad`. Empty
+  associated data gives the same messages, SAS and session key as before.
+  With the `serde` feature, serializing a state that holds associated data
+  returns an error and writes nothing; other states serialize to the same
+  bytes as before.
+
 ## 0.1.0-pre.4
 
 - Protocol hardening: bound session key to the full transcript, standardized
