@@ -18,6 +18,8 @@
 //!     cargo test --all-features -- generate_test_vectors
 //! ```
 
+#![cfg(any(feature = "xwing", feature = "dhkem-p256", feature = "dhkem-p384"))]
+
 use rand_chacha::ChaCha20Rng;
 use rand_core::SeedableRng;
 use shortcake::{Initiator, Responder};
@@ -29,6 +31,7 @@ fn test_rng() -> ChaCha20Rng {
     ChaCha20Rng::from_seed([0u8; 32])
 }
 
+#[cfg(any(feature = "dhkem-p256", feature = "dhkem-p384"))]
 macro_rules! pinned_vector_tests {
     ($suite:ty, $vectors_file:expr, $mod_name:ident) => {
         mod $mod_name {

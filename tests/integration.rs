@@ -8,6 +8,8 @@
 
 //! Integration tests for the full protocol flow.
 
+#![cfg(any(feature = "xwing", feature = "dhkem-p256", feature = "dhkem-p384"))]
+
 use rand_core::UnwrapErr;
 
 fn test_rng() -> UnwrapErr<getrandom::SysRng> {

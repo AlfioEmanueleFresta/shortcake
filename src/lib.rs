@@ -104,11 +104,15 @@
 //! - `xwing` — Ciphersuite using X-Wing (X25519 + ML-KEM-768) and SHA3-256,
 //!   providing both classical and post-quantum security.
 //! - `dhkem-p256` — Ciphersuite using DHKEM(P-256, HKDF-SHA256) per RFC 9180
-//!   and SHA-256, at the 128-bit security level.
+//!   and SHA-256, at the 128-bit security level. Classical only.
 //! - `dhkem-p384` — Ciphersuite using DHKEM(P-384, HKDF-SHA384) per RFC 9180
-//!   and SHA-384, at the 192-bit security level.
+//!   and SHA-384, at the 192-bit security level. Classical only.
 //! - `std` — Enable `std::error::Error` impl for the error type (disabled
 //!   by default for `no_std`).
+//!
+//! The DHKEM suites give no post-quantum security, so they do not protect
+//! against harvest-now-decrypt-later attacks; prefer `xwing` where that
+//! matters.
 
 #![cfg_attr(not(feature = "std"), no_std)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
@@ -120,6 +124,7 @@ mod error;
 mod initiator;
 mod responder;
 mod sas;
+#[cfg(any(feature = "xwing", feature = "dhkem-p256", feature = "dhkem-p384"))]
 mod util;
 mod verification;
 
@@ -160,10 +165,7 @@ pub use dhkem::{
 };
 
 #[cfg(any(feature = "dhkem-p256", feature = "dhkem-p384"))]
-#[cfg_attr(
-    docsrs,
-    doc(cfg(any(feature = "dhkem-p256", feature = "dhkem-p384")))
-)]
+#[cfg_attr(docsrs, doc(cfg(any(feature = "dhkem-p256", feature = "dhkem-p384"))))]
 pub use dhkem::DhKemError;
 
 /// 32-byte nonce used in the protocol.

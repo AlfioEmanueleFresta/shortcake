@@ -10,6 +10,9 @@
 //!
 //! Provides KEM constructions from ECDH on NIST curves with HKDF extraction,
 //! producing uniform shared secrets suitable for use as IND-CCA KEMs.
+//!
+//! These suites are classical only: they give no post-quantum security and
+//! do not protect against harvest-now-decrypt-later attacks.
 
 use core::fmt;
 
@@ -148,22 +151,14 @@ macro_rules! dhkem_ciphersuite {
 
         #[cfg(feature = "serde")]
         impl<'de> serde::Deserialize<'de> for $ss_type {
-            fn deserialize<D: serde::Deserializer<'de>>(
-                deserializer: D,
-            ) -> Result<Self, D::Error> {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
                 struct SsVisitor;
                 impl<'de> serde::de::Visitor<'de> for SsVisitor {
                     type Value = $ss_type;
-                    fn expecting(
-                        &self,
-                        f: &mut core::fmt::Formatter<'_>,
-                    ) -> core::fmt::Result {
+                    fn expecting(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
                         write!(f, "{} bytes for shared secret", $ss_size)
                     }
-                    fn visit_bytes<E: serde::de::Error>(
-                        self,
-                        v: &[u8],
-                    ) -> Result<Self::Value, E> {
+                    fn visit_bytes<E: serde::de::Error>(self, v: &[u8]) -> Result<Self::Value, E> {
                         if v.len() != $ss_size {
                             return Err(E::invalid_length(v.len(), &self));
                         }
@@ -193,22 +188,14 @@ macro_rules! dhkem_ciphersuite {
 
         #[cfg(feature = "serde")]
         impl<'de> serde::Deserialize<'de> for $dk_name {
-            fn deserialize<D: serde::Deserializer<'de>>(
-                deserializer: D,
-            ) -> Result<Self, D::Error> {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
                 struct DkVisitor;
                 impl<'de> serde::de::Visitor<'de> for DkVisitor {
                     type Value = $dk_name;
-                    fn expecting(
-                        &self,
-                        f: &mut core::fmt::Formatter<'_>,
-                    ) -> core::fmt::Result {
+                    fn expecting(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
                         write!(f, "{} bytes for decapsulation key", $sk_size)
                     }
-                    fn visit_bytes<E: serde::de::Error>(
-                        self,
-                        v: &[u8],
-                    ) -> Result<Self::Value, E> {
+                    fn visit_bytes<E: serde::de::Error>(self, v: &[u8]) -> Result<Self::Value, E> {
                         if v.len() != $sk_size {
                             return Err(E::invalid_length(v.len(), &self));
                         }
@@ -216,10 +203,8 @@ macro_rules! dhkem_ciphersuite {
                         scalar_bytes.copy_from_slice(v);
 
                         // Reconstruct the public key from the scalar
-                        let scalar = NonZeroScalar::<$curve>::try_from(
-                            scalar_bytes.as_slice(),
-                        )
-                        .map_err(|_| E::custom("invalid scalar"))?;
+                        let scalar = NonZeroScalar::<$curve>::try_from(scalar_bytes.as_slice())
+                            .map_err(|_| E::custom("invalid scalar"))?;
                         let pk = PublicKey::<$curve>::from_secret_scalar(&scalar);
                         let ep = pk.as_affine().to_sec1_point(false);
                         let mut ek_bytes = [0u8; $ek_size];
@@ -272,8 +257,7 @@ macro_rules! dhkem_ciphersuite {
                 ek: &Self::EncapsulationKey,
                 rng: &mut impl CryptoRng,
             ) -> Result<(Self::Ciphertext, Self::SharedSecret), Self::Error> {
-                let pk_r = PublicKey::<$curve>::from_sec1_bytes(&ek.0)
-                    .map_err(|_| DhKemError)?;
+                let pk_r = PublicKey::<$curve>::from_sec1_bytes(&ek.0).map_err(|_| DhKemError)?;
 
                 // Generate ephemeral keypair
                 let sk_e = NonZeroScalar::<$curve>::generate_from_rng(rng);
@@ -309,14 +293,11 @@ macro_rules! dhkem_ciphersuite {
                 dk: &Self::DecapsulationKey,
                 ct: &Self::Ciphertext,
             ) -> Result<Self::SharedSecret, Self::Error> {
-                let pk_e = PublicKey::<$curve>::from_sec1_bytes(&ct.0)
-                    .map_err(|_| DhKemError)?;
+                let pk_e = PublicKey::<$curve>::from_sec1_bytes(&ct.0).map_err(|_| DhKemError)?;
 
                 // Reconstruct scalar from stored bytes
-                let scalar = NonZeroScalar::<$curve>::try_from(
-                    dk.scalar_bytes.as_slice(),
-                )
-                .map_err(|_| DhKemError)?;
+                let scalar = NonZeroScalar::<$curve>::try_from(dk.scalar_bytes.as_slice())
+                    .map_err(|_| DhKemError)?;
 
                 // Raw ECDH
                 let dh = ecdh::diffie_hellman(&scalar, pk_e.as_affine());
@@ -502,23 +483,19 @@ mod tests {
     fn rfc9180_p256_extract_and_expand() {
         use elliptic_curve::sec1::ToSec1Point;
 
-        let sk_em = hex::decode(
-            "4995788ef4b9d6132b249ce59a77281493eb39af373d236a1fe415cb0c2d7beb",
-        )
-        .unwrap();
+        let sk_em = hex::decode("4995788ef4b9d6132b249ce59a77281493eb39af373d236a1fe415cb0c2d7beb")
+            .unwrap();
         let pk_rm = hex::decode(
             "04fe8c19ce0905191ebc298a9245792531f26f0cece2460639e8bc39cb7f706a82\
              6a779b4cf969b8a0e539c7f62fb3d30ad6aa8f80e30f1d128aafd68a2ce72ea0",
         )
         .unwrap();
-        let expected_shared_secret = hex::decode(
-            "c0d26aeab536609a572b07695d933b589dcf363ff9d93c93adea537aeabb8cb8",
-        )
-        .unwrap();
+        let expected_shared_secret =
+            hex::decode("c0d26aeab536609a572b07695d933b589dcf363ff9d93c93adea537aeabb8cb8")
+                .unwrap();
 
         // Compute raw DH shared secret
-        let scalar =
-            NonZeroScalar::<p256::NistP256>::try_from(sk_em.as_slice()).unwrap();
+        let scalar = NonZeroScalar::<p256::NistP256>::try_from(sk_em.as_slice()).unwrap();
         let pk = PublicKey::<p256::NistP256>::from_sec1_bytes(&pk_rm).unwrap();
         let dh = ecdh::diffie_hellman(&scalar, pk.as_affine());
 
@@ -534,12 +511,7 @@ mod tests {
         // Run ExtractAndExpand
         let suite_id = b"KEM\x00\x10";
         let mut ss = [0u8; 32];
-        extract_and_expand::<sha2::Sha256>(
-            suite_id,
-            dh.raw_secret_bytes(),
-            &kem_context,
-            &mut ss,
-        );
+        extract_and_expand::<sha2::Sha256>(suite_id, dh.raw_secret_bytes(), &kem_context, &mut ss);
 
         assert_eq!(
             ss.as_slice(),

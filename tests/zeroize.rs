@@ -8,15 +8,17 @@
 
 //! Tests that secret types are properly zeroed on drop.
 
+#![cfg(any(feature = "xwing", feature = "dhkem-p256", feature = "dhkem-p384"))]
+
 use core::mem::ManuallyDrop;
 use core::ptr;
 
 use rand_core::UnwrapErr;
-use shortcake::{Initiator, Kem, Responder};
+use shortcake::{Initiator, Kem};
 use zeroize::Zeroize;
 
 #[cfg(feature = "xwing")]
-use shortcake::{XWingDecapsulationKey, XWingKem, XWingSha3};
+use shortcake::{Responder, XWingDecapsulationKey, XWingKem, XWingSha3};
 
 fn test_rng() -> UnwrapErr<getrandom::SysRng> {
     UnwrapErr(getrandom::SysRng)
@@ -143,6 +145,7 @@ fn test_responder_zeroize_on_drop() {
     );
 }
 
+#[cfg(any(feature = "dhkem-p256", feature = "dhkem-p384"))]
 macro_rules! dhkem_zeroize_tests {
     ($suite:ty, $kem:ty, $ss_size:expr, $mod_name:ident) => {
         mod $mod_name {
@@ -165,7 +168,10 @@ macro_rules! dhkem_zeroize_tests {
                 let bytes_after: Vec<u8> = (0..size)
                     .map(|i| unsafe { ptr::read_volatile(raw_ptr.add(i)) })
                     .collect();
-                assert_ne!(bytes_before, bytes_after, "DK bytes should change after zeroize");
+                assert_ne!(
+                    bytes_before, bytes_after,
+                    "DK bytes should change after zeroize"
+                );
             }
 
             #[test]
@@ -202,14 +208,27 @@ macro_rules! dhkem_zeroize_tests {
                 let bytes_after: Vec<u8> = (0..size)
                     .map(|i| unsafe { ptr::read_volatile(raw_ptr.add(i)) })
                     .collect();
-                assert_ne!(bytes_before, bytes_after, "Initiator bytes should change after drop");
+                assert_ne!(
+                    bytes_before, bytes_after,
+                    "Initiator bytes should change after drop"
+                );
             }
         }
     };
 }
 
 #[cfg(feature = "dhkem-p256")]
-dhkem_zeroize_tests!(shortcake::DhkemP256Sha256, shortcake::P256Kem, 32, dhkem_p256_zeroize);
+dhkem_zeroize_tests!(
+    shortcake::DhkemP256Sha256,
+    shortcake::P256Kem,
+    32,
+    dhkem_p256_zeroize
+);
 
 #[cfg(feature = "dhkem-p384")]
-dhkem_zeroize_tests!(shortcake::DhkemP384Sha384, shortcake::P384Kem, 48, dhkem_p384_zeroize);
+dhkem_zeroize_tests!(
+    shortcake::DhkemP384Sha384,
+    shortcake::P384Kem,
+    48,
+    dhkem_p384_zeroize
+);

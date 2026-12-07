@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added `dhkem-p256` and `dhkem-p384` features with DHKEM(P-256,
+  HKDF-SHA256) and DHKEM(P-384, HKDF-SHA384) ciphersuites per RFC 9180.
+  These are classical only, with no post-quantum security.
+
 ## 0.1.0-pre.4
 
 - Protocol hardening: bound session key to the full transcript, standardized

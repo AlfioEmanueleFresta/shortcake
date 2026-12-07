@@ -8,13 +8,15 @@
 
 //! Serialization round-trip tests.
 
+#![cfg(any(feature = "xwing", feature = "dhkem-p256", feature = "dhkem-p384"))]
+
+#[cfg(feature = "xwing")]
 use rand_core::UnwrapErr;
 
 #[cfg(feature = "xwing")]
-use shortcake::{XWingCiphertext, XWingDecapsulationKey, XWingEncapsulationKey, XWingKem};
+use shortcake::{Kem, XWingCiphertext, XWingDecapsulationKey, XWingEncapsulationKey, XWingKem};
 
-use shortcake::Kem;
-
+#[cfg(feature = "xwing")]
 fn test_rng() -> UnwrapErr<getrandom::SysRng> {
     UnwrapErr(getrandom::SysRng)
 }
@@ -215,7 +217,7 @@ mod serde_tests {
     }
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", any(feature = "dhkem-p256", feature = "dhkem-p384")))]
 macro_rules! dhkem_serde_tests {
     ($suite:ty, $mod_name:ident) => {
         mod $mod_name {
