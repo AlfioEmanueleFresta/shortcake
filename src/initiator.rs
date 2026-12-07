@@ -191,7 +191,7 @@ impl<CS: CipherSuite> Initiator<CS> {
     /// # Returns
     ///
     /// A tuple of (protocol_output, third_message) on success.
-    #[must_use]
+    #[must_use = "the output holds the SAS and session key, and msg3 must be sent"]
     pub fn finish(self, msg2: MessageTwo<CS>) -> Result<(ProtocolOutput<CS>, MessageThree), Error> {
         self.finish_with_aad(msg2, &[])
     }

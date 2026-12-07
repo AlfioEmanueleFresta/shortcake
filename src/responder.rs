@@ -94,7 +94,7 @@ impl<CS: CipherSuite> Responder<CS> {
     /// # Returns
     ///
     /// A tuple of (responder_state, second_message) on success.
-    #[must_use]
+    #[must_use = "the responder state is needed for finish, and msg2 must be sent"]
     pub fn start(
         rng: &mut impl CryptoRng,
         msg1: MessageOne<CS>,
@@ -135,7 +135,7 @@ impl<CS: CipherSuite> Responder<CS> {
     /// # Returns
     ///
     /// A [`ProtocolOutput`] on success.
-    #[must_use]
+    #[must_use = "the output holds the SAS and session key"]
     pub fn finish(self, msg3: MessageThree) -> Result<ProtocolOutput<CS>, Error> {
         self.finish_with_aad(msg3, &[], &[])
     }
