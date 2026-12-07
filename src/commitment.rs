@@ -18,11 +18,18 @@ use crate::Nonce;
 /// Domain separation string for commitments.
 const COMMITMENT_DOMAIN_SEPARATOR: &[u8] = b"shortcake-commitment-v1";
 
-/// Compute a commitment over an encapsulation key and nonce.
+/// Compute a commitment over an encapsulation key and nonce, and over the
+/// digest of the associated data sent with message 1 if it is not empty.
 ///
 /// All fields are length-prefixed for unambiguous parsing.
-pub fn commit<H: Digest>(ek_bytes: &[u8], nonce: &Nonce) -> Output<H> {
-    hash_fields::<H>(COMMITMENT_DOMAIN_SEPARATOR, &[ek_bytes, nonce])
+pub fn commit<H: Digest>(ek_bytes: &[u8], nonce: &Nonce, aad1: Option<&Output<H>>) -> Output<H> {
+    match aad1 {
+        None => hash_fields::<H>(COMMITMENT_DOMAIN_SEPARATOR, &[ek_bytes, nonce]),
+        Some(a1) => hash_fields::<H>(
+            COMMITMENT_DOMAIN_SEPARATOR,
+            &[ek_bytes, nonce, a1.as_slice()],
+        ),
+    }
 }
 
 /// Verify a commitment.
@@ -32,8 +39,13 @@ pub fn commit<H: Digest>(ek_bytes: &[u8], nonce: &Nonce) -> Output<H> {
 /// # Returns
 ///
 /// `Ok(())` if the commitment matches, `Err(Error::CommitmentMismatch)` otherwise.
-pub fn open<H: Digest>(ek_bytes: &[u8], nonce: &Nonce, expected: &Output<H>) -> Result<(), Error> {
-    let computed = commit::<H>(ek_bytes, nonce);
+pub fn open<H: Digest>(
+    ek_bytes: &[u8],
+    nonce: &Nonce,
+    aad1: Option<&Output<H>>,
+    expected: &Output<H>,
+) -> Result<(), Error> {
+    let computed = commit::<H>(ek_bytes, nonce, aad1);
     if computed.as_slice().ct_eq(expected.as_slice()).into() {
         Ok(())
     } else {
@@ -54,8 +66,8 @@ mod tests {
         let ek = [1u8; 32];
         let nonce = [2u8; 32];
 
-        let commitment = commit::<Sha3_256>(&ek, &nonce);
-        assert!(open::<Sha3_256>(&ek, &nonce, &commitment).is_ok());
+        let commitment = commit::<Sha3_256>(&ek, &nonce, None);
+        assert!(open::<Sha3_256>(&ek, &nonce, None, &commitment).is_ok());
     }
 
     #[cfg(feature = "xwing")]
@@ -67,9 +79,9 @@ mod tests {
         let nonce = [2u8; 32];
         let wrong_nonce = [3u8; 32];
 
-        let commitment = commit::<Sha3_256>(&ek, &nonce);
+        let commitment = commit::<Sha3_256>(&ek, &nonce, None);
         assert_eq!(
-            open::<Sha3_256>(&ek, &wrong_nonce, &commitment),
+            open::<Sha3_256>(&ek, &wrong_nonce, None, &commitment),
             Err(Error::CommitmentMismatch)
         );
     }
