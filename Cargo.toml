@@ -44,6 +44,10 @@ rand_chacha = "0.10"
 name = "protocol"
 required-features = ["xwing", "serde"]
 
+[[example]]
+name = "protocol_with_aad"
+required-features = ["xwing"]
+
 [[bench]]
 name = "shortcake"
 harness = false
