@@ -156,6 +156,7 @@ impl<CS: CipherSuite> Initiator<CS> {
     /// # Returns
     ///
     /// A tuple of (initiator_state, first_message).
+    #[must_use = "the initiator state is needed for finish, and msg1 must be sent"]
     pub fn start_with_aad(rng: &mut impl CryptoRng, aad1: &[u8]) -> (Self, MessageOne<CS>) {
         let (dk, ek) = CS::Kem::generate(rng);
 
@@ -212,6 +213,7 @@ impl<CS: CipherSuite> Initiator<CS> {
     /// # Returns
     ///
     /// A tuple of (protocol_output, third_message) on success.
+    #[must_use = "the output holds the SAS and session key, and msg3 must be sent"]
     pub fn finish_with_aad(
         self,
         msg2: MessageTwo<CS>,

@@ -159,6 +159,7 @@ impl<CS: CipherSuite> Responder<CS> {
     /// # Returns
     ///
     /// A [`ProtocolOutput`] on success.
+    #[must_use = "the output holds the SAS and session key"]
     pub fn finish_with_aad(
         mut self,
         msg3: MessageThree,
