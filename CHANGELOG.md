@@ -8,6 +8,9 @@
   With the `serde` feature, serializing an Initiator started with non-empty
   associated data returns an error and writes nothing; other states,
   including every Responder state, serialize to the same bytes as before.
+- **Breaking:** `ProtocolOutput::sas_code()` now returns `&Sas` instead of
+  `&[u8]`. Use `sas_code().as_bytes()` for the raw bytes.
+- Export `Sas` and `SAS_MAX_LEN`. `Sas` equality is now constant time.
 
 ## 0.1.0-pre.4
 

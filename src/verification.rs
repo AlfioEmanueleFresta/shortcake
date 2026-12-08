@@ -25,7 +25,7 @@ use crate::sas::Sas;
 /// Both parties must compare their SAS codes out-of-band (e.g., by reading
 /// digits aloud, displaying an emoji sequence). The full 32-byte SAS is
 /// returned; consumers should truncate to their desired security level
-/// (e.g., `&output.sas_code()[..5]` for 40-bit security).
+/// (e.g., `&output.sas_code().as_bytes()[..5]` for 40-bit security).
 ///
 /// # Security Warning
 ///
@@ -41,13 +41,14 @@ pub struct ProtocolOutput<CS: CipherSuite> {
 }
 
 impl<CS: CipherSuite> ProtocolOutput<CS> {
-    /// Returns the full SAS code bytes (32 bytes).
+    /// Returns the full SAS ([`SAS_MAX_LEN`](crate::SAS_MAX_LEN) bytes).
     ///
     /// Consumers should truncate this to their desired comparison
-    /// length (e.g., `&sas_code[..5]` for 40-bit security).
+    /// length (e.g., `&output.sas_code().as_bytes()[..5]` for 40-bit
+    /// security).
     #[must_use]
-    pub fn sas_code(&self) -> &[u8] {
-        self.sas.as_bytes()
+    pub fn sas_code(&self) -> &Sas {
+        &self.sas
     }
 
     /// Consume this output and return the session key.
