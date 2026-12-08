@@ -19,8 +19,8 @@ use crate::sas::Sas;
 /// Output of a completed protocol run, containing a SAS code and a session key.
 ///
 /// The session key is derived from the full protocol transcript
-/// (KEM shared secret, encapsulation key, ciphertext, and both nonces),
-/// binding it to the specific session.
+/// (KEM shared secret, encapsulation key, ciphertext, both nonces and any
+/// associated data), binding it to the specific session.
 ///
 /// Both parties must compare their SAS codes out-of-band (e.g., by reading
 /// digits aloud, displaying an emoji sequence). The full 32-byte SAS is

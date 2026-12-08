@@ -1,0 +1,21 @@
+# Shortcake XWingSha3 test vectors with associated data (auto-generated)
+# Same RNG as full_test_vectors.txt. Message 1 differs from it only in
+# the commitment, and messages 2 and 3 are unchanged.
+# To regenerate:
+#   SHORTCAKE_GENERATE_AAD_TEST_VECTORS=tests/aad_test_vectors.txt \
+#       cargo test --all-features -- regenerate_aad_vectors
+
+aad1: 6578616d706c65206173736f636961746564206461746120666f72206d6573736167652031
+aad2: 6578616d706c65206173736f636961746564206461746120666f72206d6573736167652032
+
+aad1_only.commitment: c072ac94702a027f7bf6d4fa240ec6ebd7a66955a9a96d5b80bae1052f9817a5
+aad1_only.sas: 0249ceff102ab5f11df088453d681e5be44d31ac63a7f39024f14e81e94cdb9d
+aad1_only.session_key: 67639ccf2789048e80886cd08053e82c9047e598f7a03c671ced05be902b4457
+
+aad2_only.commitment: c2bcdce38fb0321bcac7fca3b6109ccfe6fd423d26e513e0867ce2e76b004cb2
+aad2_only.sas: 42b9ee8d27fbc50c517762514ec829501046208ee4f27fdf93ffb82c4d685a77
+aad2_only.session_key: 9ab7344e04664af2e3039e9d57fdfeb19664437feef58fe1aea1e486b553d1e8
+
+both.commitment: c072ac94702a027f7bf6d4fa240ec6ebd7a66955a9a96d5b80bae1052f9817a5
+both.sas: bbe8580b2420e9f3af135fceb1ebddc95e41c2fac910d17354f4dc2d975f74af
+both.session_key: 2f7b3fd6b7b4bf060c30333fdabd73e274016cb23029ae0546aa7ca4e92d5ba9

@@ -21,7 +21,10 @@ use crate::ciphersuite::{CipherSuite, Kem};
 use crate::commitment;
 use crate::error::Error;
 use crate::initiator::{MessageOne, MessageThree};
-use crate::sas::{compute_sas, derive_session_key};
+use crate::sas::{
+    aad_digest, compute_sas, derive_session_key, transcript_aad, AAD1_DOMAIN_SEPARATOR,
+    AAD2_DOMAIN_SEPARATOR,
+};
 use crate::verification::ProtocolOutput;
 use crate::Nonce;
 
@@ -45,8 +48,9 @@ pub struct MessageTwo<CS: CipherSuite> {
 /// Responder state in the 3-move SAS protocol.
 ///
 /// Created by [`Responder::start`] upon receiving the initiator's first
-/// message. Call [`Responder::finish`] after receiving the initiator's
-/// final message to obtain a [`ProtocolOutput`].
+/// message. Call [`Responder::finish`] (or [`Responder::finish_with_aad`])
+/// after receiving the initiator's final message to obtain a
+/// [`ProtocolOutput`].
 #[cfg_attr(
     feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
@@ -130,15 +134,54 @@ impl<CS: CipherSuite> Responder<CS> {
     /// # Returns
     ///
     /// A [`ProtocolOutput`] on success.
-    pub fn finish(mut self, msg3: MessageThree) -> Result<ProtocolOutput<CS>, Error> {
+    pub fn finish(self, msg3: MessageThree) -> Result<ProtocolOutput<CS>, Error> {
+        self.finish_with_aad(msg3, &[], &[])
+    }
+
+    /// Process the initiator's final message, and the associated data sent
+    /// with the first and second messages, and produce the protocol output.
+    ///
+    /// Pass exactly the `aad1` received with the first message and the
+    /// `aad2` sent with the second message. `aad1` is checked when the
+    /// commitment is opened. Both are authenticated, not encrypted: they go
+    /// into the SAS and the session key. Empty `aad1` and `aad2` are the
+    /// same as calling [`Responder::finish`]. See the crate-level docs on
+    /// associated data.
+    ///
+    /// # Arguments
+    ///
+    /// * `msg3` - The third protocol message from the Initiator.
+    /// * `aad1` - The associated data received with the first message.
+    /// * `aad2` - The associated data sent with the second message.
+    ///
+    /// # Returns
+    ///
+    /// A [`ProtocolOutput`] on success.
+    pub fn finish_with_aad(
+        mut self,
+        msg3: MessageThree,
+        aad1: &[u8],
+        aad2: &[u8],
+    ) -> Result<ProtocolOutput<CS>, Error> {
         // Verify commitment
-        commitment::open::<CS::Hash>(self.ek.as_ref(), &msg3.initiator_nonce, &self.commitment)?;
+        let aad1_digest = aad_digest::<CS::Hash>(AAD1_DOMAIN_SEPARATOR, aad1);
+        commitment::open::<CS::Hash>(
+            self.ek.as_ref(),
+            &msg3.initiator_nonce,
+            aad1_digest.as_ref(),
+            &self.commitment,
+        )?;
+
+        // Associated data digests, `None` if both are empty
+        let aad2_digest = aad_digest::<CS::Hash>(AAD2_DOMAIN_SEPARATOR, aad2);
+        let aad = transcript_aad::<CS::Hash>(aad1_digest.as_ref(), aad2_digest.as_ref());
 
         // Compute SAS
         let sas = compute_sas::<CS::Hash>(
             &self.responder_nonce,
             &msg3.initiator_nonce,
             self.ct.as_ref(),
+            aad.as_ref(),
         );
 
         let mut kem_ss = self
@@ -152,6 +195,7 @@ impl<CS: CipherSuite> Responder<CS> {
             &self.responder_nonce,
             &msg3.initiator_nonce,
             kem_ss.as_ref(),
+            aad.as_ref(),
         );
         kem_ss.zeroize();
 

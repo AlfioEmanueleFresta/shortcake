@@ -5,6 +5,12 @@
 - Added `dhkem-p256` and `dhkem-p384` features with DHKEM(P-256,
   HKDF-SHA256) and DHKEM(P-384, HKDF-SHA384) ciphersuites per RFC 9180.
   These are classical only, with no post-quantum security.
+- Added associated data for messages 1 and 2: `Initiator::start_with_aad`,
+  `Initiator::finish_with_aad` and `Responder::finish_with_aad`. Empty
+  associated data gives the same messages, SAS and session key as before.
+  With the `serde` feature, serializing an Initiator started with non-empty
+  associated data returns an error and writes nothing; other states,
+  including every Responder state, serialize to the same bytes as before.
 
 ## 0.1.0-pre.4
 
