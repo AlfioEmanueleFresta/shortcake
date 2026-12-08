@@ -77,9 +77,9 @@ fn run(
 ) -> Result<Outcome, Error> {
     let mut rng = seeded_rng(seed);
     let (initiator, msg1) = Initiator::<XWingSha3>::start_with_aad(&mut rng, i_aad1);
-    let (responder, msg2) = Responder::<XWingSha3>::start_with_aad(&mut rng, msg1, r_aad1, r_aad2)?;
+    let (responder, msg2) = Responder::<XWingSha3>::start(&mut rng, msg1)?;
     let (i_output, msg3) = initiator.finish_with_aad(msg2, i_aad2)?;
-    let r_output = responder.finish(msg3)?;
+    let r_output = responder.finish_with_aad(msg3, r_aad1, r_aad2)?;
     Ok(Outcome {
         i_sas: hex::encode(i_output.sas_code()),
         r_sas: hex::encode(r_output.sas_code()),
@@ -133,10 +133,9 @@ fn test_plain_and_empty_aad_interoperate() {
 
     let mut rng = seeded_rng(1);
     let (initiator, msg1) = Initiator::<XWingSha3>::start(&mut rng);
-    let (responder, msg2) =
-        Responder::<XWingSha3>::start_with_aad(&mut rng, msg1, b"", b"").unwrap();
+    let (responder, msg2) = Responder::<XWingSha3>::start(&mut rng, msg1).unwrap();
     let (i_output2, msg3) = initiator.finish_with_aad(msg2, b"").unwrap();
-    let r_output2 = responder.finish(msg3).unwrap();
+    let r_output2 = responder.finish_with_aad(msg3, b"", b"").unwrap();
     assert_eq!(i_output2.sas_code(), r_output2.sas_code());
     assert_eq!(i_output.sas_code(), i_output2.sas_code());
 }
@@ -232,11 +231,10 @@ fn test_plain_api_against_aad_api_fails() {
     // Initiator without associated data, Responder with aad1.
     let mut rng = seeded_rng(10);
     let (initiator, msg1) = Initiator::<XWingSha3>::start(&mut rng);
-    let (responder, msg2) =
-        Responder::<XWingSha3>::start_with_aad(&mut rng, msg1, AAD1, b"").unwrap();
+    let (responder, msg2) = Responder::<XWingSha3>::start(&mut rng, msg1).unwrap();
     let (_i_output, msg3) = initiator.finish(msg2).unwrap();
     assert!(matches!(
-        responder.finish(msg3),
+        responder.finish_with_aad(msg3, AAD1, b""),
         Err(Error::CommitmentMismatch)
     ));
 
@@ -253,7 +251,7 @@ fn test_plain_api_against_aad_api_fails() {
 
 // === Zeroize ===
 
-/// The digest that a state keeps for `aad`: `Hash(label || len(aad) || aad)`.
+/// `Hash(label || len(aad) || aad)`: the digest the Initiator keeps for `aad1`.
 fn aad_digest(label: &[u8], aad: &[u8]) -> Vec<u8> {
     use sha3::{Digest, Sha3_256};
     let mut h = Sha3_256::new();
@@ -290,48 +288,62 @@ fn test_initiator_drop_wipes_aad1_digest() {
     assert!(!contains(&after, &a1));
 }
 
-#[test]
-fn test_responder_drop_wipes_aad1_and_aad2_digests() {
-    let mut rng = seeded_rng(31);
-    let (_initiator, msg1) = Initiator::<XWingSha3>::start_with_aad(&mut rng, AAD1);
-    let (responder, _msg2) =
-        Responder::<XWingSha3>::start_with_aad(&mut rng, msg1, AAD1, AAD2).unwrap();
-    let a1 = aad_digest(b"shortcake-aad1-v1", AAD1);
-    let a2 = aad_digest(b"shortcake-aad2-v1", AAD2);
-    let (before, after) = bytes_before_and_after_drop(responder);
-    for digest in [a1, a2] {
-        assert!(contains(&before, &digest));
-        assert!(!contains(&after, &digest));
-    }
-}
-
 // === Serialization (needs serde) ===
 
 #[cfg(feature = "serde")]
 mod serde_tests {
     use super::*;
 
-    /// A state that holds associated data refuses to serialize before it
-    /// writes anything, so the output buffer stays untouched.
+    /// An Initiator that holds associated data refuses to serialize before
+    /// it writes anything, so the output buffer stays untouched.
     #[test]
-    fn test_aad_state_refuses_to_serialize() {
+    fn test_initiator_with_aad1_refuses_to_serialize() {
         let mut buf = [0u8; 4096];
         let mut rng = seeded_rng(20);
-        let (initiator, msg1) = Initiator::<XWingSha3>::start_with_aad(&mut rng, AAD1);
+        let (initiator, _msg1) = Initiator::<XWingSha3>::start_with_aad(&mut rng, AAD1);
         assert!(postcard::to_slice(&initiator, &mut buf).is_err());
         assert!(buf.iter().all(|&b| b == 0));
+    }
 
-        for (aad1, aad2) in [(AAD1, &b""[..]), (&b""[..], AAD2)] {
-            let (responder, _msg2) =
-                Responder::<XWingSha3>::start_with_aad(&mut rng, msg1.clone(), aad1, aad2).unwrap();
-            assert!(postcard::to_slice(&responder, &mut buf).is_err());
-            assert!(buf.iter().all(|&b| b == 0));
+    /// The Responder state holds no associated data. Started from message 1
+    /// of a run with associated data, it serializes to the pinned state with
+    /// this run's message 1 in place of the pinned one, loads back, and
+    /// finishes with the associated data to the pinned SAS and session key.
+    #[test]
+    fn test_responder_state_serializes_as_before_with_aad() {
+        let vectors = parse_vectors(include_str!("full_test_vectors.txt"));
+        let aad_vectors = parse_vectors(include_str!("aad_test_vectors.txt"));
+        let pinned_msg1 = expect_vector(&vectors, "msg1");
+        let pinned_state = expect_vector(&vectors, "responder_state");
+        assert!(pinned_state.starts_with(pinned_msg1));
+        for (name, aad1, aad2) in CASES {
+            let mut rng = seeded_rng(0);
+            let (initiator, msg1) = Initiator::<XWingSha3>::start_with_aad(&mut rng, aad1);
+            let msg1_hex = hex::encode(postcard::to_allocvec(&msg1).unwrap());
+            let (responder, msg2) = Responder::<XWingSha3>::start(&mut rng, msg1).unwrap();
+            let bytes = postcard::to_allocvec(&responder).unwrap();
+            assert_eq!(
+                hex::encode(&bytes),
+                format!("{msg1_hex}{}", &pinned_state[pinned_msg1.len()..])
+            );
+            drop(responder);
+
+            let responder: Responder<XWingSha3> = postcard::from_bytes(&bytes).unwrap();
+            let (_i_output, msg3) = initiator.finish_with_aad(msg2, aad2).unwrap();
+            let r_output = responder.finish_with_aad(msg3, aad1, aad2).unwrap();
+            assert_eq!(
+                hex::encode(r_output.sas_code()),
+                expect_vector(&aad_vectors, &format!("{name}.sas"))
+            );
+            assert_eq!(
+                hex::encode(r_output.into_session_key()),
+                expect_vector(&aad_vectors, &format!("{name}.session_key"))
+            );
         }
     }
 
-    /// States without associated data serialize to today's pinned bytes,
-    /// and an Initiator started with empty aad1 can be restored and then
-    /// finished with aad2.
+    /// An Initiator started with empty aad1 serializes to today's pinned
+    /// bytes, and can be restored and then finished with aad2.
     #[test]
     fn test_initiator_with_empty_aad1_serializes_as_before() {
         let vectors = parse_vectors(include_str!("full_test_vectors.txt"));
@@ -344,11 +356,10 @@ mod serde_tests {
         );
         drop(initiator);
 
-        let (responder, msg2) =
-            Responder::<XWingSha3>::start_with_aad(&mut rng, msg1, b"", AAD2).unwrap();
+        let (responder, msg2) = Responder::<XWingSha3>::start(&mut rng, msg1).unwrap();
         let initiator: Initiator<XWingSha3> = postcard::from_bytes(&bytes).unwrap();
         let (i_output, msg3) = initiator.finish_with_aad(msg2, AAD2).unwrap();
-        let r_output = responder.finish(msg3).unwrap();
+        let r_output = responder.finish_with_aad(msg3, b"", AAD2).unwrap();
         assert_eq!(i_output.sas_code(), r_output.sas_code());
 
         let aad_vectors = parse_vectors(include_str!("aad_test_vectors.txt"));
@@ -408,8 +419,7 @@ mod serde_tests {
                 expect_vector(&aad_vectors, &format!("{name}.commitment"))
             );
 
-            let (_responder, msg2) =
-                Responder::<XWingSha3>::start_with_aad(&mut rng, msg1, aad1, aad2).unwrap();
+            let (_responder, msg2) = Responder::<XWingSha3>::start(&mut rng, msg1).unwrap();
             let msg2_hex = hex::encode(postcard::to_allocvec(&msg2).unwrap());
             assert_eq!(msg2_hex, expect_vector(&vectors, "msg2"));
 

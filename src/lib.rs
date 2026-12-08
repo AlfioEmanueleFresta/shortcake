@@ -107,18 +107,22 @@
 //! protocol messages, so the application sends it itself.
 //!
 //! - `aad1` is sent with message 1. Pass it to [`Initiator::start_with_aad`]
-//!   and [`Responder::start_with_aad`]. It is bound into the commitment, the
+//!   and [`Responder::finish_with_aad`]. It is bound into the commitment, the
 //!   SAS and the session key, so it is fixed before the Responder replies.
-//! - `aad2` is sent with message 2. Pass it to [`Responder::start_with_aad`]
-//!   and [`Initiator::finish_with_aad`]. It is bound into the SAS and the
+//! - `aad2` is sent with message 2. Pass it to [`Initiator::finish_with_aad`]
+//!   and [`Responder::finish_with_aad`]. It is bound into the SAS and the
 //!   session key, so it is fixed before the Initiator reveals its nonce.
+//!
+//! The Responder starts with [`Responder::start`] as usual. At the end, it
+//! passes exactly the `aad1` it received with message 1 and the `aad2` it
+//! sent with message 2 to [`Responder::finish_with_aad`].
 //!
 //! ```ignore
 //! // The application sends aad1 next to msg1, and aad2 next to msg2.
 //! let (initiator, msg1) = Initiator::<XWingSha3>::start_with_aad(&mut rng, aad1);
-//! let (responder, msg2) = Responder::<XWingSha3>::start_with_aad(&mut rng, msg1, aad1, aad2)?;
+//! let (responder, msg2) = Responder::<XWingSha3>::start(&mut rng, msg1)?;
 //! let (i_output, msg3) = initiator.finish_with_aad(msg2, aad2)?;
-//! let r_output = responder.finish(msg3)?;
+//! let r_output = responder.finish_with_aad(msg3, aad1, aad2)?;
 //! ```
 //!
 //! If both sides pass the same bytes, the protocol runs as usual. If they
@@ -126,7 +130,7 @@
 //! `aad1`) or the two SAS codes and session keys differ (for `aad2`).
 //!
 //! Empty associated data is the same as none: [`Initiator::start`],
-//! [`Initiator::finish`] and [`Responder::start`] call the `_with_aad`
+//! [`Initiator::finish`] and [`Responder::finish`] call the `_with_aad`
 //! functions with empty slices, and produce exactly the same messages, SAS
 //! and session key as earlier versions of this crate.
 //!
@@ -160,8 +164,11 @@
 //!    crate, start `aad1` with a fixed label for your application: `aad1`
 //!    is bound into the commitment, the SAS and the session key. The label
 //!    can be implicit: known to both sides and never sent.
-//! 6. A state that holds associated data cannot be serialized
-//!    (serialization returns an error), so keep it in memory.
+//! 6. An Initiator started with non-empty `aad1` cannot be serialized
+//!    (serialization returns an error), so keep it in memory. The Responder
+//!    state holds no associated data and serializes as before; the
+//!    application keeps `aad1` and `aad2` until it calls
+//!    [`Responder::finish_with_aad`].
 //!
 //! # Features
 //!

@@ -143,7 +143,7 @@ impl<CS: CipherSuite> Initiator<CS> {
     /// `aad1` is data that the application sends next to the first message.
     /// It is authenticated, not encrypted: it goes into the commitment, the
     /// SAS and the session key, so the Responder must pass the same bytes to
-    /// [`Responder::start_with_aad`](crate::Responder::start_with_aad). An
+    /// [`Responder::finish_with_aad`](crate::Responder::finish_with_aad). An
     /// empty `aad1` is the same as calling [`Initiator::start`]. See the
     /// crate-level docs on associated data.
     ///
